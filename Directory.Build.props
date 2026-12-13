@@ -1,8 +1,12 @@
 <Project>
-  <!-- The app's version number, in one place for every project. The About tab shows it, the Android
-       build derives its version code from it, and a release tag must match it (e.g. v1.5.0).
-       Use plain major.minor.patch numbers. -->
+  <!-- Each app's version number, in one place. Bump the one you're releasing, merge, then push a
+       matching tag: desktop-v2.3.0 or android-v1.6.0. The build stops if a tag doesn't match.
+       Use plain major.minor.patch numbers.
+
+       Desktop: the .exe's version, the installer's version and the Settings > Apps entry.
+       Android: the About tab, the version Android shows, and the version code (1.5.0 -> 10500). -->
   <PropertyGroup>
-    <Version>1.5.0</Version>
+    <DesktopVersion>2.2.0</DesktopVersion>
+    <AndroidVersion>1.5.0</AndroidVersion>
   </PropertyGroup>
 </Project>

@@ -2,7 +2,7 @@
 ;
 ; GitHub Actions builds this automatically (see .github/workflows/build.yml).
 ; To build it on your own PC instead:
-;   1. dotnet publish AvaloniaCDInventory.csproj -c Release -r win-x64 --self-contained true -o publish
+;   1. dotnet publish src\CDInventory.Desktop\CDInventory.Desktop.csproj -c Release -r win-x64 --self-contained true -o publish
 ;   2. "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=2.2.0 installer\CDInventory.iss
 ; The installer appears in installer\Output\.
 
@@ -48,7 +48,7 @@ RestartApplications=no
 
 ; How the installer and its uninstall entry look
 WizardStyle=modern
-SetupIconFile=..\Assets\AppIcon.ico
+SetupIconFile=..\src\CDInventory.Desktop\Assets\AppIcon.ico
 UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\{#AppExeName}
 VersionInfoVersion={#AppVersion}
