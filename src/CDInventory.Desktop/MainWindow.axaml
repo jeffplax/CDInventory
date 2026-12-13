@@ -3,6 +3,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:AvaloniaCDInventory"
+        xmlns:models="using:CDInventory.Core.Models"
         mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
         x:Class="AvaloniaCDInventory.MainWindow"
         x:CompileBindings= "False"
@@ -79,7 +80,7 @@
                                                 Background="Transparent" Foreground="Gray" Cursor="Hand"
                                                 Click="BtnCloseTracklist_Click"/>
                                     </Grid>                            
-                                    <DataGrid Grid.Row="1" ItemsSource="{Binding Tracks}" x:DataType="local:Track" AutoGenerateColumns="False" IsReadOnly="True" 
+                                    <DataGrid Grid.Row="1" ItemsSource="{Binding Tracks}" x:DataType="models:Track" AutoGenerateColumns="False" IsReadOnly="True" 
                                             HeadersVisibility="None" GridLinesVisibility="None" Background="Transparent">
                                         <DataGrid.Columns>
                                             <DataGridTextColumn Binding="{Binding Position}" Width="50" Foreground="Gray"/>

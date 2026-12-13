@@ -113,8 +113,8 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Grid ColumnDefinitions="35, *, Auto" Margin="0,8">
-                                                <TextBlock Grid.Column="0" Text="{Binding TrackNumber}" Foreground="Gray" VerticalAlignment="Center"/>
-                                                <TextBlock Grid.Column="1" Text="{Binding Title}" Foreground="White" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="0" Text="{Binding Position}" Foreground="Gray" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding TrackTitle}" Foreground="White" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                                 <TextBlock Grid.Column="2" Text="{Binding Duration}" Foreground="Gray" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                             </Grid>
                                         </DataTemplate>

@@ -5,6 +5,7 @@ using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using CDInventory.Core.Data;
 using MobileCDInventory.ViewModels;
 
 namespace MobileCDInventory.Views
@@ -160,7 +161,7 @@ namespace MobileCDInventory.Views
                     }
                 }
 
-                int count = WishlistStore.Merge(WishlistStore.LocalPath, remoteCopyPath);
+                int count = WishlistStore.Merge(MainViewModel.LocalWishlistPath, remoteCopyPath);
 
                 // Write back into the file that was picked. A Save dialog would make Android create
                 // "wishlist (1).db" alongside the original, which the desktop never reads. Some Android storage

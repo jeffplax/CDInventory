@@ -1,7 +1,8 @@
 ﻿using System;
+using CDInventory.Core.Data;
+using CDInventory.Core.Models;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Microsoft.Data.Sqlite;
 using System.IO;
 using System.Collections.ObjectModel;
 
@@ -47,11 +48,16 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private string _wishFormat = "CD";
     [ObservableProperty] private string _wishNotes = "";
 
-    private string _connectionString = string.Empty;
+    // The phone's synced copy of the library; null until there is one
+    private LibraryDatabase? _library;
 
     // The phone's own copy of inventory.db. "Sync DB" copies the OneDrive file here.
     public static string LocalInventoryPath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "inventory.db");
+
+    // The phone's own wishlist.db. "Sync Wish List" merges it with the OneDrive copy.
+    public static string LocalWishlistPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wishlist.db");
 
     public MainViewModel()
     {
@@ -73,8 +79,8 @@ public partial class MainViewModel : ViewModelBase
     {
         try
         {
-            // set up connection string to use vaut path
-            _connectionString = $"Data Source={secureDbPath}; Mode=ReadOnly;";
+            // The phone only reads its copy of the library
+            _library = LibraryDatabase.OpenReadOnly(secureDbPath);
 
             // Load the data into lists
             LoadDataFromDB();
@@ -88,68 +94,16 @@ public partial class MainViewModel : ViewModelBase
 
     private void LoadDataFromDB()
     {
-        if (string.IsNullOrEmpty(_connectionString)) return;
+        if (_library == null) return;
 
         try
         {
             Albums.Clear();
 
-            using var connection = new SqliteConnection(_connectionString);
-            connection.Open();
-            
-            // Base query
-            string sql = "SELECT * FROM albums WHERE 1=1"; // Base query to allow for easy filtering
+            string? genre = SelectedGenre == "All Genres" ? null : SelectedGenre;
+            foreach (var album in _library.SearchAlbums(SearchQuery, genre, SortByYear))
+                Albums.Add(album);
 
-            // Add genre filter if a specific genre is selected. An album's Genre holds all its Discogs genres
-            // joined by ", " (e.g. "Classical, Stage & Screen"), so match the genre anywhere in that list.
-            // Wrapping both sides in ", " keeps "Pop" from matching inside another genre's name.
-            if (!string.IsNullOrEmpty(SelectedGenre) && SelectedGenre != "All Genres")
-            {
-                sql += " AND (', ' || Genre || ', ') LIKE @genre";
-            }
-
-            if (!string.IsNullOrEmpty(SearchQuery))
-            {
-                sql += " AND (Artist LIKE @q OR Title LIKE @q)";
-            }
-            if (SortByYear)
-            {
-                sql += " ORDER BY Year DESC, COALESCE(SortArtist, Artist) ASC";
-            }
-            else
-            {
-                sql += " ORDER BY COALESCE(SortArtist, Artist) ASC, Year DESC";
-            }
-
-            using var command = new SqliteCommand(sql, connection);
-            if (!string.IsNullOrEmpty(SearchQuery))
-            {
-                command.Parameters.AddWithValue("@q", $"%{SearchQuery}%");
-            }
-
-            if (!string.IsNullOrEmpty(SelectedGenre) && SelectedGenre != "All Genres")
-            {
-                command.Parameters.AddWithValue("@genre", $"%, {SelectedGenre}, %");
-            }
-
-            using (var reader = command.ExecuteReader())
-            {
-                while (reader.Read())
-                {
-                    Albums.Add(new Album
-                    {
-                        UPC = reader["UPC"].ToString() ?? "",
-                        Artist = reader["Artist"].ToString() ?? "",
-                        SortArtist = reader["SortArtist"]?.ToString() ?? reader["Artist"].ToString() ?? "",
-                        Title = reader["Title"].ToString() ?? "",
-                        Year = reader["Year"].ToString() ?? "",
-                        Format = reader["Format"].ToString() ?? "",
-                        Label = reader["Label"].ToString() ?? "",
-                        Genre = reader["Genre"]?.ToString() ?? "",
-                        Styles = reader["Styles"]?.ToString() ?? ""
-                    });
-                }
-            }
             // Update the status message with the count of albums loaded
             StatusMessage = $"Showing {Albums.Count} Albums";
         }
@@ -179,33 +133,13 @@ public partial class MainViewModel : ViewModelBase
     {
         CurrentAlbumTracks.Clear();
 
-        if(string.IsNullOrEmpty(_connectionString)) return;
+        if (_library == null) return;
 
         try
         {
-
-            // Use a new connection for this query
-            using var connection = new SqliteConnection(_connectionString);
-            connection.Open();
-
-            // Query to get tracks for the selected album by UPC, in the order Discogs listed them (TrackID is
-            // assigned as they're inserted). Sorting the Position text breaks on multi-disc sets: by length,
-            // "2-1" comes before "1-10", so disc 2 started in the middle of disc 1.
-            string sql = "SELECT Position, Track_Title, Duration FROM tracks WHERE UPC = @upc ORDER BY TrackID ASC";
-
-            using var command = new SqliteCommand(sql, connection);
-            command.Parameters.AddWithValue("@upc", upc);
-
-            using var reader = command.ExecuteReader();
-            while (reader.Read())
-            {
-                CurrentAlbumTracks.Add(new Track
-                {
-                    TrackNumber = reader["Position"]?.ToString() ?? "",
-                    Title = reader["Track_Title"]?.ToString() ?? "",
-                    Duration = reader["Duration"]?.ToString() ?? ""
-                });
-            }
+            // In the order Discogs listed them, so multi-disc sets read disc 1 then disc 2
+            foreach (var track in _library.GetTracks(upc))
+                CurrentAlbumTracks.Add(track);
         }
         catch (Exception ex)
         {
@@ -213,67 +147,17 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
-    // Discogs genres that contain ", " in their own name, so they mustn't be split apart
-    private static readonly string[] GenresWithCommas = { "Folk, World, & Country" };
-
-    // Splits a stored Genre value ("Classical, Stage & Screen") into its individual genres
-    private static System.Collections.Generic.IEnumerable<string> SplitGenres(string genres)
-    {
-        foreach (var name in GenresWithCommas)
-        {
-            if (genres.Contains(name, StringComparison.OrdinalIgnoreCase))
-            {
-                yield return name;
-                genres = genres.Replace(name, "", StringComparison.OrdinalIgnoreCase);
-            }
-        }
-
-        foreach (var part in genres.Split(','))
-        {
-            var genre = part.Trim();
-            if (genre.Length > 0) yield return genre;
-        }
-    }
-
     private void LoadGenres()
     {
-        // Check if we have a connection string yet
-        if (string.IsNullOrEmpty(_connectionString)) return;
+        if (_library == null) return;
 
         try
         {
-            // Each album's Genre can hold several genres ("Classical, Stage & Screen"), so split them up
-            // and list each genre once, rather than every combination that happens to occur
-            var individualGenres = new System.Collections.Generic.SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            // Use Microsoft.Data.Sqlite classes
-            using (var conn = new SqliteConnection(_connectionString))
-            {
-                conn.Open();
-
-                string sql = "SELECT DISTINCT Genre FROM albums WHERE Genre IS NOT NULL AND Genre != ''";
-
-                using var cmd = new SqliteCommand(sql, conn);
-                using var reader = cmd.ExecuteReader();
-
-                while (reader.Read())
-                {
-                    foreach (var genre in SplitGenres(reader.GetString(0)))
-                        individualGenres.Add(genre);
-                }
-            }
-
-            // Start with the default "All" option
-            var genreList = new System.Collections.Generic.List<string> { "All Genres" };
-            genreList.AddRange(individualGenres);
-
-            // Clear and update the ObservableCollection
-            // This automatically updates the UI ComboBox because of the binding
+            // Each album's Genre can hold several genres ("Classical, Stage & Screen"); list each one once
             Genres.Clear();
-            foreach (var g in genreList)
-            {
+            Genres.Add("All Genres");
+            foreach (var g in _library.GetGenres())
                 Genres.Add(g);
-            }
 
             // Set the default selection
             SelectedGenre = "All Genres";
@@ -287,8 +171,8 @@ public partial class MainViewModel : ViewModelBase
     public void CloseConnection()
     {
         // Tells SQLite to let go of the database file so it can be replaced or deleted
-        SqliteConnection.ClearAllPools();
-        _connectionString = string.Empty;
+        LibraryDatabase.ReleaseFiles();
+        _library = null;
     }
      
     public void ToggleSort()
@@ -305,30 +189,13 @@ public partial class MainViewModel : ViewModelBase
     // WISHLIST METHODS (storage and OneDrive merge live in WishlistStore)
     public void LoadWishlistFromDB()
     {
-        if (!File.Exists(WishlistStore.LocalPath)) return;
+        if (!File.Exists(LocalWishlistPath)) return;
 
         try
         {
             Wishlist.Clear();
-            using var conn = WishlistStore.Open(WishlistStore.LocalPath);
-            WishlistStore.EnsureSchema(conn);
-
-            string sql = "SELECT WishID, Artist, Title, Format, Notes, DateAdded FROM wishlist WHERE Deleted = 0 ORDER BY DateAdded DESC";
-            using var cmd = new SqliteCommand(sql, conn);
-            using var reader = cmd.ExecuteReader();
-
-            while (reader.Read())
-            {
-                Wishlist.Add(new WishlistItem
-                {
-                    wishID = Convert.ToInt32(reader["WishID"]),
-                    Artist = reader["Artist"]?.ToString() ?? "",
-                    Title = reader["Title"]?.ToString() ?? "",
-                    Format = reader["Format"]?.ToString() ?? "",
-                    Notes = reader["Notes"]?.ToString() ?? "",
-                    DateAdded = reader["DateAdded"]?.ToString() ?? ""
-                });
-            }
+            foreach (var item in WishlistStore.LoadLive(LocalWishlistPath))
+                Wishlist.Add(item);
         }
         catch(Exception ex)
         {
@@ -346,26 +213,7 @@ public partial class MainViewModel : ViewModelBase
         }
         try
         {
-            using var conn = WishlistStore.Open(WishlistStore.LocalPath);
-            WishlistStore.EnsureSchema(conn);
-
-            // Re-adding a previously deleted (or existing) target revives that row instead of duplicating it
-            using var cmd = new SqliteCommand(@"UPDATE wishlist
-                                                SET Format = @Format, Notes = @Notes, Deleted = 0, Modified = @Modified
-                                                WHERE lower(trim(Artist)) = lower(@Artist) AND lower(trim(Title)) = lower(@Title);", conn);
-            cmd.Parameters.AddWithValue("@Artist", (WishArtist ?? "").Trim());
-            cmd.Parameters.AddWithValue("@Title", WishTitle.Trim());
-            cmd.Parameters.AddWithValue("@Format", WishFormat ?? "");
-            cmd.Parameters.AddWithValue("@Notes", WishNotes ?? "");
-            cmd.Parameters.AddWithValue("@Modified", WishlistStore.UtcStamp());
-
-            if (cmd.ExecuteNonQuery() == 0)
-            {
-                cmd.CommandText = @"INSERT INTO wishlist (Artist, Title, Format, Notes, DateAdded, Modified, Deleted)
-                                    VALUES (@Artist, @Title, @Format, @Notes, @DateAdded, @Modified, 0);";
-                cmd.Parameters.AddWithValue("@DateAdded", DateTime.Now.ToString("yyyy-MM-dd"));
-                cmd.ExecuteNonQuery();
-            }
+            WishlistStore.AddOrRevive(LocalWishlistPath, WishArtist ?? "", WishTitle, WishFormat ?? "", WishNotes ?? "");
 
             // Clear input fields upon successful save
             WishArtist = "";
@@ -389,14 +237,9 @@ public partial class MainViewModel : ViewModelBase
 
         try
         {
-            using var conn = WishlistStore.Open(WishlistStore.LocalPath);
             // Soft delete, matched on Artist + Title, so the removal can be synced to the desktop
-            using var deleteCmd = new SqliteCommand("UPDATE wishlist SET Deleted = 1, Modified = @Modified WHERE Artist = @Artist AND Title = @Title;", conn);
-            deleteCmd.Parameters.AddWithValue("@Modified", WishlistStore.UtcStamp());
-            deleteCmd.Parameters.AddWithValue("@Artist", item.Artist);
-            deleteCmd.Parameters.AddWithValue("@Title", item.Title);
-            deleteCmd.ExecuteNonQuery();
-            
+            WishlistStore.SoftDelete(LocalWishlistPath, item.Artist, item.Title);
+
             StatusMessage = "Wish List item deleted successfully.";
             LoadWishlistFromDB(); // Refresh the wish list display
         }
@@ -404,36 +247,5 @@ public partial class MainViewModel : ViewModelBase
         {
             StatusMessage = $"Error deleting from Wish List: {ex.Message}";
         }    
-    }
-
-    // --- DATA MODEL ---
-    public class Album 
-    {
-        public string UPC { get; set; } = "";
-        public string Artist { get; set; } = "";
-        public string SortArtist { get; set; } = "";
-        public string Title { get; set; } = "";
-        public string Year { get; set; } = "";
-        public string Format { get; set; } = "";
-        public string Label { get; set; } = "";
-        public string Genre { get; set; } = "";
-        public string Styles { get; set; } = "";
-    }
-
-    public class Track
-    {
-        public string TrackNumber { get; set; } = "";
-        public string Title { get; set; } = "";
-        public string Duration { get; set; } = "";
-    }
-
-    public class WishlistItem
-    {
-        public int wishID { get; set; }
-        public string Artist { get; set; } = "";
-        public string Title { get; set; } = "";
-        public string Format { get; set; } = "";
-        public string Notes { get; set; } = "";
-        public string DateAdded { get; set; } = "";
     }
 }

@@ -2,6 +2,14 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0-android</TargetFramework>
+
+    <!-- Original assembly name and namespace: Android derives the main screen's internal name from them,
+         and a launcher shortcut to the app depends on that name staying the same. -->
+    <AssemblyName>MobileCDInventory.Android</AssemblyName>
+    <RootNamespace>MobileCDInventory.Android</RootNamespace>
+
+    <!-- The phone app's version, set in Directory.Build.props -->
+    <Version>$(AndroidVersion)</Version>
     <SupportedOSPlatformVersion>21</SupportedOSPlatformVersion>
     <!-- Jeff's Windows JDK. Only used when that folder exists, so builds on Linux and on GitHub
          find Java on their own (JAVA_HOME). -->
@@ -11,8 +19,8 @@
     
     <!-- Never change ApplicationId again: Android treats a different ID as a different app. -->
     <ApplicationId>com.jeffplax.cdinventory</ApplicationId>
-    <!-- Both come from <Version> in Directory.Build.props. The version code must go up with every
-         release, so it's built as major*10000 + minor*100 + patch (1.5.0 -> 10500). -->
+    <!-- Both come from the version above. The version code must go up with every release, so it's built
+         as major*10000 + minor*100 + patch (1.5.0 -> 10500). -->
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <ApplicationVersion>$([MSBuild]::Add($([MSBuild]::Add($([MSBuild]::Multiply($([System.Version]::Parse('$(Version)').Major), 10000)), $([MSBuild]::Multiply($([System.Version]::Parse('$(Version)').Minor), 100)))), $([System.Version]::Parse('$(Version)').Build)))</ApplicationVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
@@ -50,6 +58,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\MobileCDInventory\MobileCDInventory.csproj" />
+    <ProjectReference Include="..\CDInventory.Mobile\CDInventory.Mobile.csproj" />
   </ItemGroup>
 </Project>

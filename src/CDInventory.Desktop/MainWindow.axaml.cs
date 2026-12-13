@@ -9,6 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using System.Text.Json;
+using CDInventory.Core.Models;
 
 namespace AvaloniaCDInventory
 {
@@ -269,7 +270,7 @@ namespace AvaloniaCDInventory
 
         private void GridWishList_KeyDown(object? sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Delete && GridWishList.SelectedItem is WishListItem selectedItem)
+            if (e.Key == Key.Delete && GridWishList.SelectedItem is WishlistItem selectedItem)
             {
                 if (DataContext is MainWindowViewModel vm) vm.DeleteWishlistItem(selectedItem);
             }

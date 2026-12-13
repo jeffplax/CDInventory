@@ -3,17 +3,18 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using CDInventory.Core.Models;
 
-namespace AvaloniaCDInventory;
+namespace CDInventory.Core.Discogs;
 
 public class DiscogsService
 {
     private const string UserAgent = "MyCDScanner/TriMode/1.0";
 
     // The personal access token is kept out of source control. It is read from the DISCOGS_TOKEN
-    // environment variable, or from %APPDATA%\AvaloniaCDInventory\discogs_token.txt.
+    // environment variable, or from %APPDATA%\AvaloniaCDInventory\discogs_token.txt. That folder keeps the
+    // desktop app's original name so existing tokens keep working.
     public static readonly string TokenFilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AvaloniaCDInventory", "discogs_token.txt");
 
@@ -58,9 +59,13 @@ public class DiscogsService
         string releaseUrl = $"https://api.discogs.com/releases/{releaseId}";
         var releaseResponse = await _httpClient.GetStringAsync(releaseUrl);
         using var releaseDoc = JsonDocument.Parse(releaseResponse);
-        var root = releaseDoc.RootElement;
+        return MapRelease(releaseDoc.RootElement, databaseId);
+    }
 
-        // Map ID to the UPC property to satisfy the SQLite database structure
+    // Turns a Discogs release (the JSON from /releases/{id}) into an Album. databaseId is what was looked up
+    // (barcode or catalog number) and becomes the album's UPC, its key in the database.
+    internal static Album MapRelease(JsonElement root, string databaseId)
+    {
         var album = new Album
         {
             UPC = databaseId,
@@ -71,7 +76,7 @@ public class DiscogsService
         if (root.TryGetProperty("artists", out var artists) && artists.GetArrayLength() > 0)
         {
             album.Artist = artists[0].GetProperty("name").GetString() ?? "";
-            album.SortArtist = GenerateSortArtist(album.Artist);
+            album.SortArtist = SortArtist.From(album.Artist);
         }
 
         if (root.TryGetProperty("formats", out var formats) && formats.GetArrayLength() > 0)
@@ -109,16 +114,5 @@ public class DiscogsService
         }
 
         return album;
-    }
-
-    private string GenerateSortArtist(string artistName)
-    {
-        if (string.IsNullOrWhiteSpace(artistName)) return "";
-        string cleanName = Regex.Replace(artistName, @"\s\(\d+\)$", "").Trim();
-        string lowerName = cleanName.ToLower();
-        if (lowerName.StartsWith("the ")) return cleanName.Substring(4) + ", The";
-        if (lowerName.StartsWith("a ")) return cleanName.Substring(2) + ", A";
-        if (lowerName.StartsWith("an ")) return cleanName.Substring(3) + ", An";
-        return cleanName;
     }
 }
