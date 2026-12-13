@@ -11,6 +11,22 @@ The system relies on a local SQLite database architecture, intentionally bypassi
 
 Because Android strictly sandboxes application data, the phone keeps its own copies of both files for offline access when browsing physical record stores. `inventory.db` is copied down to the phone (read-only there). `wishlist.db` is **merged** both ways: the phone's *Sync with OneDrive* button picks the shared file and merges it row by row (newest change to each Artist + Title wins, and deletes carry over), so targets added or removed on either device are kept.
 
+## 📂 Repository Layout
+
+Both apps live in this repository and share one core library, so the database, wishlist and Discogs rules exist in exactly one place.
+
+| Folder | What it is |
+|---|---|
+| `src/CDInventory.Core/` | Shared by both apps: data models, the `inventory.db` and `wishlist.db` access, the wishlist merge, the Discogs lookup, Sort Artist and genre handling. No UI code. |
+| `src/CDInventory.Desktop/` | The Windows app (builds `AvaloniaCDInventory.exe`). |
+| `src/CDInventory.Mobile/` | The phone app's screens and view model. |
+| `src/CDInventory.Android/` | The Android wrapper: icon, signing, manifest. See its [README](src/CDInventory.Android/README.md) for installing and building the phone app. |
+| `tests/CDInventory.Core.Tests/` | Automated tests for the shared core. |
+| `installer/` | The desktop installer script (Inno Setup). |
+| `docs/database/` | The database schema and design notes. |
+
+`CDInventory.slnx` opens everything at once. Each app's version number is in `Directory.Build.props`, and every package version is in `Directory.Packages.props`.
+
 ## ✨ Features
 
 ### Desktop Application (Windows)
@@ -29,7 +45,7 @@ Because Android strictly sandboxes application data, the phone keeps its own cop
 * **Language:** C# 12, XAML, ~~Python 3~~
 * **Framework:** .NET 10
 * **UI:** Avalonia UI (Desktop) / .NET Android (Mobile)
-* **Database:** SQLite (`Microsoft.Data.Sqlite` & `System.Data.SQLite`)
+* **Database:** SQLite (`Microsoft.Data.Sqlite`, shared by both apps through `CDInventory.Core`)
 * **Metadata/Scanner:** ~~Python (via `subprocess` execution)~~ C#
 
 ## 🚀 Getting Started
@@ -53,27 +69,36 @@ Because Android strictly sandboxes application data, the phone keeps its own cop
 Every build on GitHub Actions also has the installer and a portable (no-install) copy under **Artifacts** on the run's page, so you can try a pull request before merging it.
 
 ### Releasing a New Version
-1. Set `<Version>` in `AvaloniaCDInventory.csproj` (e.g. `2.3.0`) and merge that change to `main`.
-2. Tag that commit `v2.3.0` and push the tag. In VS Code: *Source Control → … → Tags → Create Tag*, then *Push*. On the command line:
+Each app is released on its own, with its own tag.
+1. Set `<DesktopVersion>` (or `<AndroidVersion>`) in `Directory.Build.props`, e.g. `2.3.0`, and merge that change to `main`.
+2. Tag that commit `desktop-v2.3.0` (or `android-v1.6.0`) and push the tag. In VS Code: *Source Control → … → Tags → Create Tag*, then *Push*. On the command line:
    ```powershell
-   git tag v2.3.0
-   git push origin v2.3.0
+   git tag desktop-v2.3.0
+   git push origin desktop-v2.3.0
    ```
-3. GitHub Actions builds the installer and publishes it as a Release. The build stops if the tag doesn't match `<Version>`.
+3. GitHub Actions builds the installer (or the signed APK) and publishes it as a Release. The build stops if the tag doesn't match the version in `Directory.Build.props`.
+
+Releases before the two apps shared this repository used plain `vX.Y.Z` tags.
 
 ### Building from Source
 Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 ```powershell
-git clone https://github.com/jeffplax/AvaloniaCDInventory.git
-cd AvaloniaCDInventory
-dotnet run
+git clone https://github.com/jeffplax/CDInventory.git
+cd CDInventory
+dotnet run --project src\CDInventory.Desktop
 ```
 
-To build the installer locally, also install [Inno Setup 6](https://jrsoftware.org/isinfo.php), then:
+To build the installer locally, also install [Inno Setup 6](https://jrsoftware.org/isinfo.php), then, from the repository's top folder:
 ```powershell
-dotnet publish AvaloniaCDInventory.csproj -c Release -r win-x64 --self-contained true -o publish
+dotnet publish src\CDInventory.Desktop\CDInventory.Desktop.csproj -c Release -r win-x64 --self-contained true -o publish
 & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=2.3.0 installer\CDInventory.iss
 ```
 The installer is written to `installer\Output\`.
 
-The app icon's source art is `Assets/AppIcon.svg` (48 px and up) and `Assets/AppIcon-small.svg` (16–32 px), compiled into `Assets/AppIcon.ico`.
+The desktop icon's source art is `src/CDInventory.Desktop/Assets/AppIcon.svg` (48 px and up) and `AppIcon-small.svg` (16–32 px), compiled into `AppIcon.ico`.
+
+### Running the Tests
+```powershell
+dotnet test tests\CDInventory.Core.Tests
+```
+GitHub Actions runs them on every pull request that touches the shared core.

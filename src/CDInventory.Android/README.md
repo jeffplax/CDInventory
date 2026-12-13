@@ -11,17 +11,17 @@ A high-performance .NET Avalonia application designed to catalog and browse a pe
 
 ## 🛠️ Technical Stack
 * **Framework**: Avalonia UI with CommunityToolkit.Mvvm.
-* **Database**: SQLite (Microsoft.Data.Sqlite).
+* **Database**: SQLite (Microsoft.Data.Sqlite), through the `CDInventory.Core` library shared with the desktop app.
 * **Environment**: Developed on **SUSE Tumbleweed** with deployment targeting **Android (net10.0)**.
 * **Design Pattern**: MVVM (Model-View-ViewModel) for clean separation of UI and business logic.
 
 ## 📂 Project Structure
 
-* `MobileCDInventory/`: Core logic and ViewModels shared across platforms.
-* ~~`MobileCDInventory.Desktop/`: Windows desktop implementation for library management.~~
-* ~~`MobileCDInventory.Browser/`: Browser implementation.~~
-* ~~`MobileCDInventory.iOS/`: Apple iOS implementation.~~
-* `MobileCDInventory.Android/`: Mobile implementation optimized for the Google Pixel 8 Pro.
+The phone app lives in this repository alongside the desktop app (see the [main README](../../README.md)):
+
+* `src/CDInventory.Mobile/`: the phone's screens and view model.
+* `src/CDInventory.Android/`: the Android wrapper (icon, signing, manifest), optimized for the Google Pixel 8 Pro.
+* `src/CDInventory.Core/`: data, wishlist and genre logic shared with the desktop app.
 
 ## 📝 Recent Version History
 
@@ -66,7 +66,7 @@ Requires the .NET 10 SDK with the Android workload (`dotnet workload install and
 
 Connect the phone by USB with **USB debugging** on (*Settings → System → Developer options*) and approve the computer when the phone asks. Then:
 ```powershell
-cd MobileCDInventory.Android
+cd src\CDInventory.Android
 dotnet build -t:Run -c Release
 ```
 This builds, installs and opens the app. To make an APK file instead, use `dotnet publish -c Release`; the APK ending in `-Signed.apk` is in `bin\Release\net10.0-android\publish\`.
@@ -82,10 +82,12 @@ Keep the keystore file out of the repo folder, and back it up with its password:
 **On Linux,** the same commands work; set the variables with `export` in your shell profile instead of `setx`.
 
 ## 🚢 Releasing a New Version
-1. Set `<Version>` in `Directory.Build.props` (e.g. `1.6.0`) and merge that change to `main`.
+1. Set `<AndroidVersion>` in `Directory.Build.props` (at the top of the repository, e.g. `1.6.0`) and merge that change to `main`.
 2. Tag that commit and push the tag:
    ```powershell
-   git tag v1.6.0
-   git push origin v1.6.0
+   git tag android-v1.6.0
+   git push origin android-v1.6.0
    ```
-3. GitHub Actions builds the APK, signs it with the release key, and publishes it on the Releases page. The build stops if the tag doesn't match `<Version>`.
+3. GitHub Actions builds the APK, signs it with the release key, and publishes it on the Releases page. The build stops if the tag doesn't match `<AndroidVersion>`.
+
+Version 1.5.0 was released with the tag `v1.5.0`, before the phone and desktop apps shared this repository.
