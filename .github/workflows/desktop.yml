@@ -105,6 +105,8 @@ jobs:
           if (Test-Path $exe) {
             Check ((Get-Item $exe).VersionInfo.ProductName -eq 'CD Inventory') 'product name on the .exe'
           }
+          # The SQLite engine the app opens its databases with (Microsoft.Data.Sqlite's native library)
+          Check (Test-Path (Join-Path $appDir 'e_sqlite3.dll')) 'SQLite engine installed'
 
           $uninstaller = Join-Path $appDir 'unins000.exe'
           if (Test-Path $uninstaller) {
