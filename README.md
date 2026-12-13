@@ -1,91 +1,104 @@
-# Mobile CD Inventory
-A high-performance .NET Avalonia application designed to catalog and browse a personal collection of over 500 CDs. Optimized for the **Google Pixel 8 Pro**, this app features professional-grade indexing and on-demand data retrieval.
+# 💿 CD Inventory Manager (Desktop and Mobile Android version)
 
-## 🚀 Key Features
+A cross-platform, local-first inventory and wishlist management system designed specifically for large classical music collections. Built with .NET, Avalonia UI, and SQLite, this project features a dual-application architecture (Windows Desktop & Android Mobile) synchronized via a sidecar database model over OneDrive.
 
-* **Professional Artist Indexing**: Implements a `SortArtist` system that follows record-store archival standards, ensuring "Johannes Brahms" sorts by last name while "Coldplay" remains under "C".
-* **On-Demand Track Listing**: Employs "Lazy Loading" to fetch album tracks via UPC only when selected, protecting data usage in low-connectivity environments.
-* **Correct Track Order**: Tracks are listed in the order Discogs gives them, so multi-disc sets read disc 1 then disc 2 (e.g., "1-1" … "1-10", then "2-1").
-* **Dynamic Filtering**: Real-time search by Artist/Title and genre-based filtering that updates the UI reactively.
-* **Seamless Sync**: A "Pick and Copy" database strategy allows for easy updates from a master SQLite source to the mobile device.
+## 🏗️ Architecture
 
-## 🛠️ Technical Stack
-* **Framework**: Avalonia UI with CommunityToolkit.Mvvm.
-* **Database**: SQLite (Microsoft.Data.Sqlite).
-* **Environment**: Developed on **SUSE Tumbleweed** with deployment targeting **Android (net10.0)**.
-* **Design Pattern**: MVVM (Model-View-ViewModel) for clean separation of UI and business logic.
+The system relies on a local SQLite database architecture, intentionally bypassing cloud-hosted APIs in favor of user-owned, heavily customizable local files.
 
-## 📂 Project Structure
+* **`inventory.db`**: The master library containing the full schema of albums, tracklists, and metadata.
+* **`wishlist.db`**: A lightweight "sidecar" database handling targets and record-store hunting lists.
 
-* `MobileCDInventory/`: Core logic and ViewModels shared across platforms.
-* ~~`MobileCDInventory.Desktop/`: Windows desktop implementation for library management.~~
-* ~~`MobileCDInventory.Browser/`: Browser implementation.~~
-* ~~`MobileCDInventory.iOS/`: Apple iOS implementation.~~
-* `MobileCDInventory.Android/`: Mobile implementation optimized for the Google Pixel 8 Pro.
+Because Android strictly sandboxes application data, the phone keeps its own copies of both files for offline access when browsing physical record stores. `inventory.db` is copied down to the phone (read-only there). `wishlist.db` is **merged** both ways: the phone's *Sync with OneDrive* button picks the shared file and merges it row by row (newest change to each Artist + Title wins, and deletes carry over), so targets added or removed on either device are kept.
 
-## 📝 Recent Version History
+## 📂 Repository Layout
 
-### v1.1.0 (March 15, 2026)
-* Added `SortArtist` database integration for professional alphabetization.
-* Implemented `Track_Title` and `Position` display with length-aware sorting.
-* Integrated an overlay UI for track listings with "Back to Collection" navigation.
-* Optimized for mobile deployment on Google Pixel 8 Pro.
+Both apps live in this repository and share one core library, so the database, wishlist and Discogs rules exist in exactly one place.
 
-### v1.2.0 (May 20, 2026)
-* Added an 'About' tab
-* Added a 'Wishlist' tab to identify CDs for future purchase
-* Removed the desktop, browser and iOS build versions from the project
+| Folder | What it is |
+|---|---|
+| `src/CDInventory.Core/` | Shared by both apps: data models, the `inventory.db` and `wishlist.db` access, the wishlist merge, the Discogs lookup, Sort Artist and genre handling. No UI code. |
+| `src/CDInventory.Desktop/` | The Windows app (builds `AvaloniaCDInventory.exe`). |
+| `src/CDInventory.Mobile/` | The phone app's screens and view model. |
+| `src/CDInventory.Android/` | The Android wrapper: icon, signing, manifest. See its [README](src/CDInventory.Android/README.md) for installing and building the phone app. |
+| `tests/CDInventory.Core.Tests/` | Automated tests for the shared core. |
+| `installer/` | The desktop installer script (Inno Setup). |
+| `docs/database/` | The database schema and design notes. |
 
-### v1.3.0 (October 15, 2026)
-* Cleaned up code 
-* Fixed some synching issues with wishlist
+`CDInventory.slnx` opens everything at once. Each app's version number is in `Directory.Build.props`, and every package version is in `Directory.Packages.props`.
 
-### v1.5.0 (November 2026)
-* New app icon matching the desktop app, and the splash screen now shows it
-* The library opens at launch from the last synced copy, so it works offline in a store
-* Multi-disc tracklists come out in the correct order
-* Genre filter lists each genre once and matches albums with several genres
-* Signed release builds published on GitHub; new app ID `com.jeffplax.cdinventory`
-* Updated the bundled SQLite engine (security fix)
+## ✨ Features
 
-## 📲 Installing and Updating
-1. On the phone, open the repo's **Releases** page and tap the latest `CDInventory-<version>.apk`.
-2. If Android asks, allow your browser to **install unknown apps**, then tap **Install** (or **Update**).
+### Desktop Application (Windows)
+* **Master Library Dashboard:** Filter, sort, and search your entire collection instantly.
+* **Dynamic DataGrid:** Toggleable columns, inline editing, and row-details views for complete tracklists.
+* **Wishlist Management:** Direct database manipulation for adding and removing targets.
+* **Python Scanner Integration:** ~~Built-in console and process runner to execute `New_Discogs_v2.9.py`, injecting new CD metadata and Semantic Knowledge Graph data directly into the database.~~ (removed in V2.0. This feature is now integrated within the C# code.)
 
-Updates install over the top and keep your data, because every release is signed with the same key.
+### Mobile Application (Android)
+* **Optimized UI:** Touch-friendly layout built specifically for modern Android devices.
+* **Secure Vault Sync:** Integrates with Android's secure `StorageProvider` to pull/push SQLite databases to and from OneDrive.
+* **Standalone Wishlist:** Add discoveries while at the record store, saving them to the local Android vault to be pushed back to the master library later.
+* **Automated Build Metadata:** Custom MSBuild targets dynamically calculate and inject the exact compilation timestamp into the app's About page.
 
-### One-time switch from the old app (versions before 1.5.0)
-Version 1.5.0 has a new app ID, so it installs *next to* the old app instead of replacing it. Phone data doesn't carry over by itself:
-1. In the **old** app, run the **Wish List sync** so your wishlist is saved to OneDrive.
-2. Install 1.5.0 from Releases.
-3. In the **new** app, tap **Sync DB** to load the library, then run the Wish List sync to bring the wishlist back.
-4. Once everything's there, uninstall the old app.
+## 🛠️ Tech Stack
+* **Language:** C# 12, XAML, ~~Python 3~~
+* **Framework:** .NET 10
+* **UI:** Avalonia UI (Desktop) / .NET Android (Mobile)
+* **Database:** SQLite (`Microsoft.Data.Sqlite`, shared by both apps through `CDInventory.Core`)
+* **Metadata/Scanner:** ~~Python (via `subprocess` execution)~~ C#
 
-## 🔨 Building
-Requires the .NET 10 SDK with the Android workload (`dotnet workload install android`) and JDK 21.
+## 🚀 Getting Started
 
-Connect the phone by USB with **USB debugging** on (*Settings → System → Developer options*) and approve the computer when the phone asks. Then:
-```powershell
-cd MobileCDInventory.Android
-dotnet build -t:Run -c Release
-```
-This builds, installs and opens the app. To make an APK file instead, use `dotnet publish -c Release`; the APK ending in `-Signed.apk` is in `bin\Release\net10.0-android\publish\`.
+### Prerequisites
+* [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+* ~~Python 3.x (for the Discogs scanner)~~
+* A [Discogs personal access token](https://www.discogs.com/settings/developers), saved in `%APPDATA%\AvaloniaCDInventory\discogs_token.txt` (or set the `DISCOGS_TOKEN` environment variable)
+* Android SDK (if compiling the mobile application)
 
-**Signing local builds with the release key.** Without this, local builds are signed with your computer's debug key and won't install over the released app (Android reports a signature conflict). Set these once, as user environment variables, then open a new terminal:
-```powershell
-setx CDINV_KEYSTORE "$HOME\Documents\cdinventory.keystore"
-setx CDINV_KEYSTORE_PASSWORD "<keystore password>"
-setx CDINV_KEY_PASSWORD "<key password>"
-```
-Keep the keystore file out of the repo folder, and back it up with its password: without them, future versions can't install as updates.
+### Installing the Desktop App
+1. Open the repo's **Releases** page and download `CDInventory-Setup-<version>.exe` from the latest release.
+2. Run it. Windows SmartScreen may say *"Windows protected your PC"* because the installer isn't code-signed; click **More info → Run anyway**.
+3. Choose **Install for me only** (no admin rights; installs to `AppData\Local\Programs\CD Inventory`) or **Install for all users** (`Program Files`).
+4. Leave **Create a desktop shortcut** ticked if you want one. A Start menu entry is always added.
 
-**On Linux,** the same commands work; set the variables with `export` in your shell profile instead of `setx`.
+**Upgrading:** run the newer installer. It replaces the old version in place, offering to close the app first if it's open.
 
-## 🚢 Releasing a New Version
-1. Set `<Version>` in `Directory.Build.props` (e.g. `1.6.0`) and merge that change to `main`.
-2. Tag that commit and push the tag:
+**Uninstalling:** *Settings → Apps → Installed apps → CD Inventory → Uninstall*. Your inventory database and Discogs token (`%APPDATA%\AvaloniaCDInventory`) are not touched.
+
+Every build on GitHub Actions also has the installer and a portable (no-install) copy under **Artifacts** on the run's page, so you can try a pull request before merging it.
+
+### Releasing a New Version
+Each app is released on its own, with its own tag.
+1. Set `<DesktopVersion>` (or `<AndroidVersion>`) in `Directory.Build.props`, e.g. `2.3.0`, and merge that change to `main`.
+2. Tag that commit `desktop-v2.3.0` (or `android-v1.6.0`) and push the tag. In VS Code: *Source Control → … → Tags → Create Tag*, then *Push*. On the command line:
    ```powershell
-   git tag v1.6.0
-   git push origin v1.6.0
+   git tag desktop-v2.3.0
+   git push origin desktop-v2.3.0
    ```
-3. GitHub Actions builds the APK, signs it with the release key, and publishes it on the Releases page. The build stops if the tag doesn't match `<Version>`.
+3. GitHub Actions builds the installer (or the signed APK) and publishes it as a Release. The build stops if the tag doesn't match the version in `Directory.Build.props`.
+
+Releases before the two apps shared this repository used plain `vX.Y.Z` tags.
+
+### Building from Source
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+```powershell
+git clone https://github.com/jeffplax/CDInventory.git
+cd CDInventory
+dotnet run --project src\CDInventory.Desktop
+```
+
+To build the installer locally, also install [Inno Setup 6](https://jrsoftware.org/isinfo.php), then, from the repository's top folder:
+```powershell
+dotnet publish src\CDInventory.Desktop\CDInventory.Desktop.csproj -c Release -r win-x64 --self-contained true -o publish
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=2.3.0 installer\CDInventory.iss
+```
+The installer is written to `installer\Output\`.
+
+The desktop icon's source art is `src/CDInventory.Desktop/Assets/AppIcon.svg` (48 px and up) and `AppIcon-small.svg` (16–32 px), compiled into `AppIcon.ico`.
+
+### Running the Tests
+```powershell
+dotnet test tests\CDInventory.Core.Tests
+```
+GitHub Actions runs them on every pull request that touches the shared core.

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Automated checks for CDInventory.Core. Run them with: dotnet test tests/CDInventory.Core.Tests -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CDInventory.Core\CDInventory.Core.csproj" />
+  </ItemGroup>
+
+  <!-- The library schema the apps use, so the tests build their databases from the real thing -->
+  <ItemGroup>
+    <None Include="..\..\docs\database\inventory.db.sql" Link="inventory.db.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

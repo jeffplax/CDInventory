@@ -1,20 +1,17 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
+using CDInventory.Core.Models;
 using Microsoft.Data.Sqlite;
 
-namespace MobileCDInventory.ViewModels;
+namespace CDInventory.Core.Data;
 
-// Reads, writes and merges wishlist.db files.
+// Reads, writes and merges wishlist.db files, for both apps.
 //
-// The desktop app (AvaloniaCDInventory) writes the same schema. Rows are identified across devices by
-// Artist + Title (WishID is local to each file), deletes are soft (Deleted = 1) so they can propagate,
-// and every change stamps Modified (UTC ISO-8601, which sorts as text) so the newest version wins a merge.
+// Rows are identified across devices by Artist + Title (WishID is local to each file), deletes are soft
+// (Deleted = 1) so they can propagate, and every change stamps Modified (UTC ISO-8601, which sorts as text)
+// so the newest version wins a merge.
 public static class WishlistStore
 {
-    public static string LocalPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wishlist.db");
-
     public static string UtcStamp() => DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'");
 
     // Pooling is off so no connection keeps the file open while it is being copied or replaced
@@ -58,8 +55,70 @@ public static class WishlistStore
         Execute(conn, "UPDATE wishlist SET Modified = COALESCE(DateAdded, '2000-01-01') || 'T00:00:00.000Z' WHERE Modified IS NULL");
     }
 
+    // The live (not deleted) targets, newest first. Creates the file and table if they don't exist yet.
+    public static List<WishlistItem> LoadLive(string path)
+    {
+        var items = new List<WishlistItem>();
+        using var conn = Open(path);
+        EnsureSchema(conn);
+
+        using var cmd = new SqliteCommand("SELECT WishID, Artist, Title, Format, Notes, DateAdded FROM wishlist WHERE Deleted = 0 ORDER BY DateAdded DESC", conn);
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            items.Add(new WishlistItem
+            {
+                WishID = Convert.ToInt32(reader["WishID"]),
+                Artist = reader["Artist"]?.ToString() ?? "",
+                Title = reader["Title"]?.ToString() ?? "",
+                Format = reader["Format"]?.ToString() ?? "",
+                Notes = reader["Notes"]?.ToString() ?? "",
+                DateAdded = reader["DateAdded"]?.ToString() ?? ""
+            });
+        }
+        return items;
+    }
+
+    // Adds a target. Re-adding one that exists (or was deleted) revives and updates that row instead of
+    // duplicating it; Artist and Title are matched ignoring case and surrounding spaces.
+    public static void AddOrRevive(string path, string artist, string title, string format, string notes)
+    {
+        using var conn = Open(path);
+        EnsureSchema(conn);
+
+        using var cmd = new SqliteCommand(@"UPDATE wishlist
+                                            SET Format = @format, Notes = @notes, Deleted = 0, Modified = @modified
+                                            WHERE lower(trim(Artist)) = lower(@artist) AND lower(trim(Title)) = lower(@title)", conn);
+        cmd.Parameters.AddWithValue("@artist", artist.Trim());
+        cmd.Parameters.AddWithValue("@title", title.Trim());
+        cmd.Parameters.AddWithValue("@format", format);
+        cmd.Parameters.AddWithValue("@notes", notes);
+        cmd.Parameters.AddWithValue("@modified", UtcStamp());
+
+        if (cmd.ExecuteNonQuery() == 0)
+        {
+            cmd.CommandText = @"INSERT INTO wishlist (Artist, Title, Format, Notes, DateAdded, Modified, Deleted)
+                                VALUES (@artist, @title, @format, @notes, @dateAdded, @modified, 0)";
+            cmd.Parameters.AddWithValue("@dateAdded", DateTime.Now.ToString("yyyy-MM-dd"));
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    // Marks a target deleted (matched on Artist + Title, since IDs are local to each file), so the removal
+    // reaches the other device at the next sync
+    public static void SoftDelete(string path, string artist, string title)
+    {
+        using var conn = Open(path);
+        using var cmd = new SqliteCommand("UPDATE wishlist SET Deleted = 1, Modified = @modified WHERE Artist = @artist AND Title = @title", conn);
+        cmd.Parameters.AddWithValue("@modified", UtcStamp());
+        cmd.Parameters.AddWithValue("@artist", artist);
+        cmd.Parameters.AddWithValue("@title", title);
+        cmd.ExecuteNonQuery();
+    }
+
     // Brings both files to the same contents: for each Artist + Title, the most recently modified row wins.
-    // No VACUUM is run, so neither file ever gets smaller; see MainView.BtnSyncWish_Click for why that matters.
+    // No VACUUM is run, so neither file ever gets smaller; the phone's wishlist sync relies on that (see
+    // MainView.BtnSyncWish_Click in CDInventory.Mobile).
     // Returns the number of live targets after the merge.
     public static int Merge(string localPath, string remotePath)
     {

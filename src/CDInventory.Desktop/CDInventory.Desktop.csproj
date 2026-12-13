@@ -1,0 +1,58 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+
+    <!-- Keeps the original name, so the program is still AvaloniaCDInventory.exe, which the installer and
+         its shortcuts point at. -->
+    <AssemblyName>AvaloniaCDInventory</AssemblyName>
+    <RootNamespace>AvaloniaCDInventory</RootNamespace>
+
+    <!-- The desktop app's version, set in Directory.Build.props. The installer and release tags use it too. -->
+    <Version>$(DesktopVersion)</Version>
+
+    <!-- Shown in the file's Properties > Details and in Task Manager -->
+    <Product>CD Inventory</Product>
+    <AssemblyTitle>CD Inventory</AssemblyTitle>
+    <Description>Inventory manager for a CD collection</Description>
+    <Authors>jeffplax</Authors>
+    <Copyright>Copyright © jeffplax</Copyright>
+
+    <!-- Icon on the .exe itself (Explorer, shortcuts, Start menu). Source art: Assets/AppIcon.svg -->
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Lets the window load the icon for its title bar and taskbar button -->
+    <AvaloniaResource Include="Assets\AppIcon.ico" />
+  </ItemGroup>
+
+  <!-- Package versions are set once for every project, in Directory.Packages.props -->
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Controls.DataGrid" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
+    <PackageReference Include="Avalonia.Diagnostics">
+      <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
+      <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Tmds.DBus.Protocol" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CDInventory.Core\CDInventory.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>BuildDate</_Parameter1>
+      <_Parameter2>$([System.DateTime]::Now.ToString("MMMM dd, yyyy \a\t h:mm tt"))</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

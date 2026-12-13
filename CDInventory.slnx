@@ -1,0 +1,22 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="README.md" />
+    <File Path="installer/CDInventory.iss" />
+  </Folder>
+  <Folder Name="/.github/">
+    <File Path=".github/workflows/android.yml" />
+    <File Path=".github/workflows/desktop.yml" />
+    <File Path=".github/workflows/tests.yml" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/CDInventory.Core/CDInventory.Core.csproj" />
+    <Project Path="src/CDInventory.Desktop/CDInventory.Desktop.csproj" />
+    <Project Path="src/CDInventory.Mobile/CDInventory.Mobile.csproj" />
+    <Project Path="src/CDInventory.Android/CDInventory.Android.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CDInventory.Core.Tests/CDInventory.Core.Tests.csproj" />
+  </Folder>
+</Solution>

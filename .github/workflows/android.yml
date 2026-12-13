@@ -1,24 +1,38 @@
 # Builds the Android app on GitHub's machines.
 #
-# Runs on every pull request and every push to main (and on demand from the Actions tab).
-# A pull request shows a green check or red X when it's done.
+# Runs on pull requests and pushes to main that touch the phone app or the shared core (and on demand
+# from the Actions tab). A pull request shows a green check or red X when it's done.
 # Each run produces a download, the APK, at the bottom of the run's page under "Artifacts".
 #
 # Signing: the APK is signed with the release key stored in the repository secrets
 # (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD),
 # so it installs as an update over the released app. The run's summary says which key was used.
 #
-# Releasing a version: set <Version> in Directory.Build.props (e.g. 1.6.0), merge it to main,
-# then push a matching tag (v1.6.0). GitHub then publishes a Release with the APK attached;
+# Releasing a version: set <AndroidVersion> in Directory.Build.props (e.g. 1.6.0), merge it to main,
+# then push a matching tag (android-v1.6.0). GitHub then publishes a Release with the APK attached;
 # open the repo's Releases page on the phone and tap the APK to install the update.
 
-name: Build
+name: Android
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['android-v*']
+    paths:
+      - 'src/CDInventory.Core/**'
+      - 'src/CDInventory.Mobile/**'
+      - 'src/CDInventory.Android/**'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
+      - '.github/workflows/android.yml'
   pull_request:
+    paths:
+      - 'src/CDInventory.Core/**'
+      - 'src/CDInventory.Mobile/**'
+      - 'src/CDInventory.Android/**'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
+      - '.github/workflows/android.yml'
   workflow_dispatch:
 
 permissions:
@@ -49,9 +63,9 @@ jobs:
       - name: Read the version number
         id: version
         run: |
-          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props | head -1)
-          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "v$version" ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME doesn't match <Version>$version</Version> in Directory.Build.props"
+          version=$(sed -n 's:.*<AndroidVersion>\(.*\)</AndroidVersion>.*:\1:p' Directory.Build.props | head -1)
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "android-v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match <AndroidVersion>$version</AndroidVersion> in Directory.Build.props"
             exit 1
           fi
           echo "number=$version" >> "$GITHUB_OUTPUT"
@@ -63,7 +77,7 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then
               echo "::error::Releases must be signed with the release key, but the ANDROID_KEYSTORE_BASE64 secret isn't available"
               exit 1
             fi
@@ -79,7 +93,7 @@ jobs:
           CDINV_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           CDINV_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: >
-          dotnet publish MobileCDInventory.Android/MobileCDInventory.Android.csproj
+          dotnet publish src/CDInventory.Android/CDInventory.Android.csproj
           --configuration Release
           --output publish
           -p:JavaSdkDirectory="$JAVA_HOME"
@@ -133,7 +147,7 @@ jobs:
   # Only for version tags: publish a GitHub Release with the APK attached
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/android-v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -150,5 +164,5 @@ jobs:
         run: >
           gh release create "$GITHUB_REF_NAME" *.apk
           --repo "$GITHUB_REPOSITORY"
-          --title "CD Inventory (Android) ${GITHUB_REF_NAME#v}"
+          --title "CD Inventory (Android) ${GITHUB_REF_NAME#android-v}"
           --generate-notes

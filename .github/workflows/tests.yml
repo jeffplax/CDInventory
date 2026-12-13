@@ -1,0 +1,67 @@
+# Runs the automated tests for the shared core (wishlist merge, the library database, Sort Artist,
+# genres, Discogs mapping) on pull requests and pushes to main that could affect them.
+# A failing test shows as a red X on the pull request, with the test's name in the run's summary.
+
+name: Tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/CDInventory.Core/**'
+      - 'tests/**'
+      - 'docs/database/inventory.db.sql'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
+      - '.github/workflows/tests.yml'
+  pull_request:
+    paths:
+      - 'src/CDInventory.Core/**'
+      - 'tests/**'
+      - 'docs/database/inventory.db.sql'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
+      - '.github/workflows/tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run the tests
+        run: >
+          dotnet test tests/CDInventory.Core.Tests/CDInventory.Core.Tests.csproj
+          --configuration Release
+          --logger "console;verbosity=normal"
+          --logger "trx;LogFileName=results.trx"
+          --results-directory test-results
+
+      - name: Summarize the results
+        if: always()
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import glob, xml.etree.ElementTree as ET
+          ns = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
+          files = glob.glob("test-results/*.trx")
+          if not files:
+              print("### Tests\nNo results: the tests didn't run (see the build output).")
+          else:
+              root = ET.parse(files[0]).getroot()
+              c = root.find("t:ResultSummary/t:Counters", ns).attrib
+              print(f"### Tests\n**{c['passed']} passed, {c['failed']} failed** of {c['total']}\n")
+              for r in root.iter("{%s}UnitTestResult" % ns["t"]):
+                  if r.get("outcome") != "Passed":
+                      print(f"- ❌ {r.get('testName')}")
+          EOF

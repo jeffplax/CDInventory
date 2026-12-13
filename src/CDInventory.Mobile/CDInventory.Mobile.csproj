@@ -4,6 +4,14 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+
+    <!-- The phone screens keep their original assembly name and namespace (MobileCDInventory): renaming them
+         would change the internal names Android knows the app's screens by. -->
+    <AssemblyName>MobileCDInventory</AssemblyName>
+    <RootNamespace>MobileCDInventory</RootNamespace>
+
+    <!-- The phone app's version, set in Directory.Build.props. The About tab shows it. -->
+    <Version>$(AndroidVersion)</Version>
   </PropertyGroup>
   
   <ItemGroup>
@@ -25,8 +33,10 @@
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" />
-    <PackageReference Include="Microsoft.Data.Sqlite" />
-    <!-- Raises the bundled SQLite engine to a patched version; see Directory.Packages.props -->
-    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
+  </ItemGroup>
+
+  <!-- Data, wishlist and genre logic shared with the desktop app (SQLite comes in through it) -->
+  <ItemGroup>
+    <ProjectReference Include="..\CDInventory.Core\CDInventory.Core.csproj" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared by the desktop and phone apps: data models, the inventory and wishlist databases, the
+       wishlist merge, the Discogs lookup, Sort Artist and genre handling. No UI code belongs here,
+       so the apps could move to another UI framework without touching it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>CDInventory.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <!-- Raises the bundled SQLite engine to a patched version; see Directory.Packages.props -->
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CDInventory.Core.Tests" />
+  </ItemGroup>
+</Project>
