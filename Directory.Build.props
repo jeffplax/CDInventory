@@ -6,7 +6,7 @@
        Desktop: the .exe's version, the installer's version and the Settings > Apps entry.
        Android: the About tab, the version Android shows, and the version code (1.5.0 -> 10500). -->
   <PropertyGroup>
-    <DesktopVersion>2.2.0</DesktopVersion>
-    <AndroidVersion>1.5.0</AndroidVersion>
+    <DesktopVersion>2.3.0</DesktopVersion>
+    <AndroidVersion>1.5.1</AndroidVersion>
   </PropertyGroup>
 </Project>
